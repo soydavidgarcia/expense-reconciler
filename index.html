@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conciliador Inteligente de Gastos</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS for CSV/Excel Parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- PDF.js for PDF Bank Statement Parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <!-- Chart.js for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+    <div class="glass-bg"></div>
+    <div class="glow-sphere sphere-1"></div>
+    <div class="glow-sphere sphere-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>Antigravity<span>Reconciler</span></h1>
+                    <p>Normalización & Conciliación Inteligente de Gastos contra Estados de Cuenta</p>
+                </div>
+            </div>
+            
+            <div class="view-switcher">
+                <button id="view-workspace-btn" class="view-btn active"><i class="fa-solid fa-list-check"></i> Conciliador</button>
+                <button id="view-analytics-btn" class="view-btn"><i class="fa-solid fa-chart-pie"></i> Analíticas</button>
+            </div>
+
+            <div class="header-actions">
+                <button id="rules-toggle-btn" class="btn-secondary">
+                    <i class="fa-solid fa-gears"></i> Reglas <span class="badge" id="rules-count-badge">0</span>
+                </button>
+                <button id="ignored-toggle-btn" class="btn-secondary">
+                    <i class="fa-solid fa-eye-slash"></i> Omitidos <span class="badge" id="ignored-count-badge">0</span>
+                </button>
+                <button id="theme-toggle" class="btn-icon" title="Cambiar tema">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="app-content">
+            <div id="workspace-view">
+                <!-- Step 1: Upload Files (Registered Expenses & Bank Statement) -->
+                <section class="upload-grid" id="step-upload">
+                <!-- Registered Expenses Upload -->
+                <div class="card upload-card">
+                    <div class="card-header">
+                        <div class="step-badge">Paso 1.1</div>
+                        <h2>Gastos Registrados (Excel/CSV)</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="drop-zone" id="drop-zone-expenses">
+                            <div class="drop-zone-content">
+                                <div class="upload-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                                <h3>Gastos del Libro/Excel</h3>
+                                <p>Soporta <strong>.csv, .xlsx, .xls</strong></p>
+                                <span class="btn-primary select-file-btn" id="btn-select-expenses">Seleccionar Archivo</span>
+                                <input type="file" id="file-expenses" accept=".csv,.xlsx,.xls" hidden>
+                            </div>
+                        </div>
+                        <div class="file-info-bar" id="info-expenses" style="display: none;">
+                            <i class="fa-regular fa-file-excel file-icon"></i>
+                            <div class="file-details">
+                                <span class="file-name" id="name-expenses">-</span>
+                                <span class="file-size" id="size-expenses">-</span>
+                            </div>
+                            <button class="btn-icon remove-file-btn" id="remove-expenses-btn">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bank Statement Upload -->
+                <div class="card upload-card">
+                    <div class="card-header">
+                        <div class="step-badge">Paso 1.2</div>
+                        <h2>Estado de Cuenta Bancario</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="bank-select-wrapper">
+                            <label for="bank-type"><i class="fa-solid fa-building-columns"></i> Banco Emisor:</label>
+                            <select id="bank-type" class="form-control mb-3">
+                                <option value="auto">Auto-detectar Banco</option>
+                                <option value="bbva">BBVA</option>
+                                <option value="santander">Santander</option>
+                                <option value="banamex">Citibanamex</option>
+                                <option value="klar">Klar</option>
+                                <option value="liverpool">Liverpool</option>
+                                <option value="generic">Genérico (CSV o PDF Estándar)</option>
+                            </select>
+                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; margin-bottom: 0.5rem; font-size: 0.85rem;">
+                                <input type="checkbox" id="accumulate-bank-files" style="cursor: pointer; width: auto; margin: 0;">
+                                <label for="accumulate-bank-files" style="cursor: pointer; color: var(--text-secondary); margin: 0; font-weight: 500;">Acumular estados de cuenta (consecutivos)</label>
+                            </div>
+                        </div>
+                        <div class="drop-zone" id="drop-zone-bank">
+                            <div class="drop-zone-content">
+                                <div class="upload-icon"><i class="fa-solid fa-folder-open"></i></div>
+                                <h3>Carpeta de Estados de Cuenta</h3>
+                                <p>Busca y lee automáticamente los estados de cuenta en formato <strong>.pdf</strong></p>
+                                <div style="display: flex; justify-content: center;">
+                                    <span class="btn-primary select-file-btn" id="btn-select-bank-folder" style="padding: 0.6rem 1.5rem; font-size: 0.9rem; cursor: pointer;">Seleccionar Carpeta</span>
+                                </div>
+                                <div class="folder-tip" style="margin-top: 0.75rem; font-size: 0.78rem; color: var(--text-secondary); max-width: 340px; margin-left: auto; margin-right: auto; line-height: 1.3; background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(255, 255, 255, 0.1); padding: 0.5rem; border-radius: var(--border-radius-sm); text-align: center;">
+                                    <i class="fa-solid fa-circle-info" style="color: var(--primary); margin-right: 4px;"></i>
+                                    <strong>Tip de Carpeta:</strong> Arrastra tu carpeta completa aquí. O si usas el botón, selecciónala y haz clic en <strong>"Subir" / "Aceptar"</strong> directamente sin entrar en ella.
+                                </div>
+                                <input type="file" id="file-bank-folder" webkitdirectory directory multiple hidden>
+                            </div>
+                        </div>
+                        <div class="file-info-bar" id="info-bank" style="display: none;">
+                            <i class="fa-regular fa-file-excel file-icon"></i>
+                            <div class="file-details">
+                                <span class="file-name" id="name-bank">-</span>
+                                <span class="file-size" id="size-bank">-</span>
+                            </div>
+                            <button class="btn-icon remove-file-btn" id="remove-bank-btn">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 2: Column Mapping (Hidden by default, shown if auto-detect fails) -->
+            <section class="card mapping-section" id="step-mapping" style="display: none;">
+                <div class="card-header">
+                    <div class="step-badge">Paso 2</div>
+                    <h2>Mapeo de Columnas de Archivos</h2>
+                    <span class="status-indicator warning"><i class="fa-solid fa-triangle-exclamation"></i> Ajustar Mapeo</span>
+                </div>
+                <div class="card-body">
+                    <div class="mapping-tabs">
+                        <button class="tab-btn active" id="tab-map-expenses">Gastos Registrados</button>
+                        <button class="tab-btn" id="tab-map-bank">Estado de Cuenta</button>
+                    </div>
+
+                    <!-- Expenses Mapping Form -->
+                    <div class="mapping-tab-content" id="map-content-expenses">
+                        <div class="mapping-grid">
+                            <div class="mapping-item">
+                                <label for="map-exp-date"><i class="fa-regular fa-calendar"></i> Fecha *</label>
+                                <select id="map-exp-date" class="form-control"></select>
+                            </div>
+                            <div class="mapping-item">
+                                <label for="map-exp-concept"><i class="fa-solid fa-receipt"></i> Concepto / Nota *</label>
+                                <select id="map-exp-concept" class="form-control"></select>
+                            </div>
+                            <div class="mapping-item">
+                                <label for="map-exp-amount"><i class="fa-solid fa-money-bill-wave"></i> Monto *</label>
+                                <select id="map-exp-amount" class="form-control"></select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bank Mapping Form -->
+                    <div class="mapping-tab-content" id="map-content-bank" style="display: none;">
+                        <div class="mapping-grid">
+                            <div class="mapping-item">
+                                <label for="map-bank-date"><i class="fa-regular fa-calendar"></i> Fecha *</label>
+                                <select id="map-bank-date" class="form-control"></select>
+                            </div>
+                            <div class="mapping-item">
+                                <label for="map-bank-concept"><i class="fa-solid fa-receipt"></i> Concepto/Detalle *</label>
+                                <select id="map-bank-concept" class="form-control"></select>
+                            </div>
+                            <div class="mapping-item">
+                                <label for="map-bank-amount"><i class="fa-solid fa-money-bill-wave"></i> Monto *</label>
+                                <select id="map-bank-amount" class="form-control"></select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mapping-actions mt-4">
+                        <button class="btn-primary" id="btn-apply-mapping">
+                            <i class="fa-solid fa-play"></i> Confirmar y Conciliar
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 3: Reconciliation Dashboard -->
+            <section class="dashboard-section" id="step-results" style="display: none;">
+                <!-- Reconciliation Metrics -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-icon green"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="stat-matched-count">0</span>
+                            <span class="metric-label">Conciliados (Match)</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon red"><i class="fa-solid fa-circle-question"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="stat-unmatched-exp">0</span>
+                            <span class="metric-label">Gastos sin Cobro Bancario</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon purple"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="stat-unmatched-bank">0</span>
+                            <span class="metric-label">Cobros Bancarios sin Registrar</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon blue"><i class="fa-solid fa-percent"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-value" id="stat-reconciled-pct">0%</span>
+                            <span class="metric-label">Tasa de Conciliación</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Month Period Filter Bar -->
+                <div class="month-filter-bar" id="month-filter-bar" style="display:none;"></div>
+                <!-- Unified Reconciliation Workspace -->
+                <div class="reconciliation-workspace unified">
+                    <!-- Main Bank Statement View -->
+                    <div class="workspace-column full-width">
+                        <div class="column-header">
+                            <h3><i class="fa-solid fa-building-columns"></i> Conciliación de Estado de Cuenta</h3>
+                            <div class="header-actions">
+                                <span class="badge count-badge" id="badge-bank-count">0</span>
+                            </div>
+                        </div>
+                        <div class="column-filters">
+                            <div class="search-input-wrapper">
+                                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                                <input type="text" id="filter-bank-search" placeholder="Buscar por concepto o monto..." class="form-control">
+                            </div>
+                            <select id="filter-bank-status" class="form-control" style="max-width: 220px;">
+                                <option value="all">Todos los Movimientos</option>
+                                <option value="unmatched">Sin Registro en Buddy CSV</option>
+                                <option value="matched">Conciliados (En Buddy CSV)</option>
+                                <option value="ignored">Todos los Omitidos</option>
+                            </select>
+                            <button id="btn-toggle-multiselect" class="btn-secondary" style="max-width: 170px; display: inline-flex; align-items: center; gap: 6px; padding: 0.6rem 1rem;">
+                                <i class="fa-regular fa-square-check" id="icon-multiselect"></i> <span id="text-multiselect">Selección Múltiple</span>
+                            </button>
+                            <div class="export-actions-inline" style="display: flex; align-items: center; gap: 0.75rem;">
+                                <button class="btn-success" id="btn-download-report-xlsx">
+                                    <i class="fa-solid fa-file-excel"></i> Exportar Excel
+                                </button>
+                                <button class="btn-secondary" id="btn-download-report-csv">
+                                    <i class="fa-solid fa-file-csv"></i> Exportar CSV
+                                </button>
+                            </div>
+                        </div>
+                        <div class="reco-list" id="list-bank-reco">
+                            <!-- Items populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+            </div> <!-- End of workspace-view -->
+
+            <!-- Analytics View -->
+            <div id="analytics-view" style="display: none;">
+                <section class="analytics-header">
+                    <div>
+                        <h2><i class="fa-solid fa-chart-line"></i> Inteligencia Financiera</h2>
+                        <p>Analisis automatico y profundo de tus estados de cuenta bancarios.</p>
+                    </div>
+                    <div class="analytics-filters">
+                        <div class="filter-group">
+                            <label for="analytics-month-filter"><i class="fa-regular fa-calendar"></i> Periodo:</label>
+                            <select id="analytics-month-filter" class="form-control">
+                                <option value="all">Todos los tiempos</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="analytics-week-filter"><i class="fa-solid fa-timeline"></i> Semana:</label>
+                            <select id="analytics-week-filter" class="form-control" disabled>
+                                <option value="all">Todas</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- KPIs Row: 6 Core Metrics -->
+                <section class="analytics-kpis">
+                    <div class="kpi-card">
+                        <div class="kpi-icon positive"><i class="fa-solid fa-arrow-trend-up"></i></div>
+                        <div class="kpi-data">
+                            <h3>Total Ingresos</h3>
+                            <p id="kpi-incomes">$0.00</p>
+                            <span class="kpi-sub" id="kpi-incomes-count">0 movimientos</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon negative"><i class="fa-solid fa-arrow-trend-down"></i></div>
+                        <div class="kpi-data">
+                            <h3>Total Egresos</h3>
+                            <p id="kpi-expenses">$0.00</p>
+                            <span class="kpi-sub" id="kpi-expenses-count">0 movimientos</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon balance"><i class="fa-solid fa-scale-unbalanced"></i></div>
+                        <div class="kpi-data">
+                            <h3>Balance Neto</h3>
+                            <p id="kpi-balance">$0.00</p>
+                            <span class="kpi-sub" id="kpi-savings-rate">Ahorro: 0%</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon neutral"><i class="fa-solid fa-receipt"></i></div>
+                        <div class="kpi-data">
+                            <h3>Ticket Promedio</h3>
+                            <p id="kpi-avg-ticket">$0.00</p>
+                            <span class="kpi-sub" id="kpi-median-ticket">Mediana: $0.00</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card kpi-purple">
+                        <div class="kpi-icon purple"><i class="fa-solid fa-bolt"></i></div>
+                        <div class="kpi-data">
+                            <h3>Frecuencia</h3>
+                            <p id="kpi-frequency">0/dia</p>
+                            <span class="kpi-sub" id="kpi-active-days">0 dias activos</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card kpi-orange">
+                        <div class="kpi-icon orange"><i class="fa-solid fa-bug"></i></div>
+                        <div class="kpi-data">
+                            <h3>Gastos Hormiga</h3>
+                            <p id="kpi-ghost-total">$0.00</p>
+                            <span class="kpi-sub" id="kpi-ghost-count">0 tx &lt;$150</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Smart AI Insights Panel -->
+                <section class="ai-insights-panel">
+                    <div class="ai-panel-header">
+                        <i class="fa-solid fa-brain"></i>
+                        <span>Insights Automaticos</span>
+                        <span class="ai-badge">IA</span>
+                    </div>
+                    <div class="ai-insights-grid" id="ai-insights-container">
+                        <div class="ai-insight-chip">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <span>Carga tus estados de cuenta para ver insights automaticos</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Charts Row 1: Flow (wide) + Distribution -->
+                <section class="analytics-charts-grid chart-row-main">
+                    <div class="chart-card chart-wide">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-chart-area"></i> Flujo Financiero en el Tiempo</h3>
+                            <div class="chart-legend-custom">
+                                <span class="legend-dot" style="background:#10b981;"></span><span>Ingresos</span>
+                                <span class="legend-dot" style="background:#ef4444;"></span><span>Egresos</span>
+                            </div>
+                        </div>
+                        <div class="chart-container" style="height: 260px;">
+                            <canvas id="flowChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-chart-pie"></i> Distribucion de Egresos</h3>
+                        </div>
+                        <div class="chart-container" style="height: 260px;">
+                            <canvas id="distributionChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Charts Row 2: Heatmap + Frequency + Monthly Compare -->
+                <section class="analytics-charts-grid chart-row-three">
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-fire"></i> Gasto por Dia de Semana</h3>
+                        </div>
+                        <div class="chart-container" style="height: 220px;">
+                            <canvas id="weeklyHeatmapChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-wave-square"></i> Frecuencia de Transacciones</h3>
+                        </div>
+                        <div class="chart-container" style="height: 220px;">
+                            <canvas id="frequencyChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-chart-column"></i> Comparativa Mensual</h3>
+                        </div>
+                        <div class="chart-container" style="height: 220px;">
+                            <canvas id="monthlyCompareChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Charts Row 3: Top Expenses + Periodicity -->
+                <section class="analytics-charts-grid chart-row-two">
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-ranking-star"></i> Top 10 Gastos por Monto</h3>
+                        </div>
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="topExpensesChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-timeline"></i> Periodicidad del Gasto (Acumulado Semanal)</h3>
+                        </div>
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="periodicityChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Insight Detail Cards -->
+                <section class="analytics-insights-row">
+                    <div class="insight-detail-card danger">
+                        <div class="idc-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div class="idc-body">
+                            <span class="idc-label">Gasto Maximo</span>
+                            <p id="insight-max-expense-concept" class="idc-title">Sin datos</p>
+                            <p id="insight-max-expense-amount" class="idc-value">$0.00</p>
+                        </div>
+                    </div>
+                    <div class="insight-detail-card purple">
+                        <div class="idc-icon"><i class="fa-regular fa-calendar-days"></i></div>
+                        <div class="idc-body">
+                            <span class="idc-label">Dia de Mayor Consumo</span>
+                            <p id="insight-max-day-name" class="idc-title">Sin datos</p>
+                            <p id="insight-max-day-amount" class="idc-value">Promedio: $0.00</p>
+                        </div>
+                    </div>
+                    <div class="insight-detail-card warning">
+                        <div class="idc-icon"><i class="fa-solid fa-magnifying-glass-dollar"></i></div>
+                        <div class="idc-body">
+                            <span class="idc-label">Gastos Hormiga (&lt;$150)</span>
+                            <p id="insight-ghost-count" class="idc-title">0 transacciones</p>
+                            <p id="insight-ghost-amount" class="idc-value">$0.00 fugados</p>
+                        </div>
+                    </div>
+                    <div class="insight-detail-card teal">
+                        <div class="idc-icon"><i class="fa-solid fa-calendar-week"></i></div>
+                        <div class="idc-body">
+                            <span class="idc-label">Semana Mas Cara</span>
+                            <p id="insight-max-week-label" class="idc-title">Sin datos</p>
+                            <p id="insight-max-week-amount" class="idc-value">$0.00</p>
+                        </div>
+                    </div>
+                    <div class="insight-detail-card blue">
+                        <div class="idc-icon"><i class="fa-solid fa-percent"></i></div>
+                        <div class="idc-body">
+                            <span class="idc-label">Tasa de Ahorro</span>
+                            <p id="insight-savings-rate" class="idc-title">0%</p>
+                            <p id="insight-savings-desc" class="idc-value">vs total ingresos</p>
+                        </div>
+                    </div>
+                    <div class="insight-detail-card green">
+                        <div class="idc-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                        <div class="idc-body">
+                            <span class="idc-label">Gasto Diario Promedio</span>
+                            <p id="insight-daily-avg" class="idc-title">$0.00</p>
+                            <p id="insight-daily-desc" class="idc-value">por dia activo</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Bottom: Recurring + Top Merchants -->
+                <section class="analytics-bottom-grid">
+                    <div class="card analytics-recurring">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-rotate"></i> Cargos Recurrentes Detectados</h2>
+                            <span class="badge">BETA</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-container">
+                                <table class="recurring-table">
+                                    <thead>
+                                        <tr><th>Concepto</th><th>Monto</th><th>Frecuencia</th></tr>
+                                    </thead>
+                                    <tbody id="recurring-tbody">
+                                        <tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:1rem;">No hay suficientes datos bancarios.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card analytics-top-merchants">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-store"></i> Top Comercios / Conceptos</h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-container">
+                                <table class="recurring-table">
+                                    <thead>
+                                        <tr><th>Concepto</th><th>Total</th><th>Veces</th></tr>
+                                    </thead>
+                                    <tbody id="top-merchants-tbody">
+                                        <tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:1rem;">Sin datos.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div> <!-- End of analytics-view -->
+
+        </main>
+
+        <!-- Rules Management Drawer / Sidebar (Hidden by default, toggled with button) -->
+        <section class="rules-drawer" id="rules-drawer">
+            <div class="drawer-header">
+                <h2><i class="fa-solid fa-gears"></i> Reglas de Conciliación</h2>
+                <button class="btn-icon" id="rules-close-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="drawer-body">
+                <div class="rule-add-form mb-4">
+                    <h3>Crear Regla Manual</h3>
+                    <div class="flex-column gap-2 mt-2">
+                        <input type="text" id="rule-bank-text" placeholder="Si el banco contiene (ej: UBER)" class="form-control">
+                        <input type="text" id="rule-exp-text" placeholder="Equivale al gasto registrado (ej: Uber)" class="form-control">
+                        <input type="text" id="rule-exp-cat" placeholder="Categoría (ej: Transporte)" class="form-control">
+                        <button class="btn-primary justify-center" id="btn-save-manual-rule">
+                            <i class="fa-solid fa-plus"></i> Guardar Regla
+                        </button>
+                    </div>
+                </div>
+                <div class="rules-list-container">
+                    <h3>Reglas Guardadas / Aprendidas</h3>
+                    <ul class="rules-list" id="rules-list">
+                        <!-- Rules list populated dynamically -->
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Omitted Items Drawer / Sidebar (Hidden by default, toggled with button) -->
+        <section class="rules-drawer" id="ignored-drawer">
+            <div class="drawer-header">
+                <h2><i class="fa-solid fa-eye-slash"></i> Movimientos Omitidos</h2>
+                <button class="btn-icon" id="ignored-close-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="drawer-body" style="display: flex; flex-direction: column; height: calc(100vh - 70px); overflow-y: auto;">
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-shrink: 0;">
+                    <button class="btn-secondary justify-center" onclick="exportConfiguration()" style="flex: 1; padding: 0.5rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <i class="fa-solid fa-download"></i> Exportar Config
+                    </button>
+                    <button class="btn-secondary justify-center" onclick="triggerImportConfig()" style="flex: 1; padding: 0.5rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <i class="fa-solid fa-upload"></i> Importar Config
+                    </button>
+                </div>
+                <div class="rules-list-container" style="display: flex; flex-direction: column; flex-grow: 1;">
+                    <h3>Lista de Transacciones Omitidas</h3>
+                    <ul class="rules-list" id="ignored-list" style="flex-grow: 1; overflow-y: auto;">
+                        <!-- Ignored items populated dynamically -->
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rule Learning Suggestion Modal (Pop-up) -->
+        <div class="modal-overlay" id="rule-modal" style="display: none;">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h2><i class="fa-solid fa-brain"></i> El sistema puede aprender esta regla</h2>
+                </div>
+                <div class="modal-body">
+                    <p>Has vinculado manualmente dos transacciones. ¿Deseas que el sistema aprenda una regla para automatizar esto en el futuro?</p>
+                    <div class="rule-learning-details">
+                        <div class="detail-row">
+                            <span class="detail-label">Concepto en Banco:</span>
+                            <span class="detail-val" id="modal-bank-concept">-</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Patrón de búsqueda propuesto:</span>
+                            <input type="text" id="modal-rule-pattern" class="form-control" value="">
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Gasto Asociado:</span>
+                            <span class="detail-val" id="modal-exp-concept">-</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Categoría Asociada:</span>
+                            <input type="text" id="modal-rule-category" class="form-control" value="Otros">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-secondary" id="btn-modal-cancel">Solo Vincular Esta Vez</button>
+                    <button class="btn-primary" id="btn-modal-save">Aprender Regla y Vincular</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawer Overlay for manual link -->
+        <div class="drawer-overlay" id="link-drawer-overlay" style="display: none;"></div>
+
+        <!-- Manual Linking Slider Drawer -->
+        <section class="rules-drawer" id="link-drawer">
+            <div class="drawer-header">
+                <h2><i class="fa-solid fa-link"></i> Vincular con Gasto</h2>
+                <button class="btn-icon" id="close-link-drawer-btn" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.25rem;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="drawer-body">
+                <div style="background-color: rgba(255, 255, 255, 0.02); border: 1px solid var(--card-border); border-radius: var(--border-radius-sm); padding: 1rem;">
+                    <h3 style="font-size: 0.8rem; text-transform: uppercase; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 0.5px;">Movimiento de Banco</h3>
+                    <div id="drawer-bank-details">
+                        <div style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); white-space: normal;" id="drawer-bank-concept">-</div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); align-items: center;">
+                            <div>
+                                <span id="drawer-bank-date">-</span>
+                                <span id="drawer-bank-label" class="tdc-badge">-</span>
+                            </div>
+                            <span style="font-weight: 700;" id="drawer-bank-amount">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 0.75rem; flex-grow: 1; min-height: 0;">
+                    <h3 style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-top: 0.5rem;">Seleccionar Gasto Coincidente (Buddy CSV)</h3>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        <div class="search-input-wrapper">
+                            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                            <input type="text" id="filter-drawer-expenses" placeholder="Buscar concepto..." class="form-control">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 0.5rem;">
+                            <div class="search-input-wrapper">
+                                <i class="fa-solid fa-dollar-sign search-icon"></i>
+                                <input type="text" id="filter-drawer-expenses-amount" placeholder="Buscar monto..." class="form-control">
+                            </div>
+                            <div class="search-input-wrapper" style="position: relative;">
+                                <i class="fa-solid fa-calendar-days search-icon" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.85rem; pointer-events: none;"></i>
+                                <select id="filter-drawer-expenses-month" class="form-control" style="padding-left: 28px;">
+                                    <option value="all">Todos los meses</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: -0.25rem;">
+                        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-secondary); cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="chk-show-ignored-drawer" style="cursor: pointer; width: 12px; height: 12px; accent-color: var(--primary);">
+                            Mostrar Omitidos
+                        </label>
+                    </div>
+                    <div id="drawer-expenses-list" class="reco-list" style="flex-grow: 1; overflow-y: auto; border: 1px solid var(--card-border); border-radius: var(--border-radius-sm); padding: 0.5rem; background-color: rgba(0,0,0,0.15);">
+                        <!-- Unmatched expenses populated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="modal-overlay" id="loading-modal" style="display: none;">
+            <div class="modal-card" style="max-width: 300px; text-align: center; padding: 2rem;">
+                <div style="font-size: 2.5rem; color: var(--primary); margin-bottom: 1rem; animation: spin 1.5s linear infinite;">
+                    <i class="fa-solid fa-circle-notch"></i>
+                </div>
+                <h3 id="loading-title">Procesando PDF...</h3>
+                <p id="loading-subtitle" style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.5rem;">Extrayendo transacciones del documento.</p>
+            </div>
+        </div>
+
+        <!-- Floating Selection Bar for multi-select reconciliation -->
+        <div class="floating-selection-bar" id="selection-bar" style="display: none;">
+            <div class="selection-info">
+                <span class="selection-count" id="selection-count">0 seleccionados</span>
+                <span class="selection-divider">|</span>
+                <span class="selection-sum" id="selection-sum">Total: $0.00</span>
+            </div>
+            <div class="selection-actions">
+                <button id="btn-link-selected" class="btn-primary" style="padding: 0.5rem 1.25rem;">
+                    <i class="fa-solid fa-link"></i> Vincular con Gasto
+                </button>
+                <button id="btn-cancel-selection" class="btn-secondary" style="padding: 0.5rem 1rem;">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+
+        <footer class="app-footer-bar">
+            <p>&copy; 2026 Antigravity Expenses - Procesamiento Seguro Local en tu Navegador.</p>
+        </footer>
+    </div>
+
+    <!-- Script for handling the application -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="app.js?v=4"></script>
+    <script src="analytics.js?v=4"></script>
+    <style>
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</body>
+</html>
